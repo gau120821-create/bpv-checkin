@@ -2,55 +2,195 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chấm Công BPV - Wi-Fi & GPS</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>BPV Smart Attendance</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
-    body { font-family: sans-serif; text-align: center; padding: 24px; background: #f8fafc; color: #0f172a; }
-    .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
-    button { background: #2563eb; color: #fff; border: none; padding: 14px 20px; border-radius: 8px; font-size: 16px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 16px; }
-    button:disabled { background: #94a3b8; }
-    #status { margin-top: 14px; font-size: 14px; color: #334155; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: #f1f5f9; color: #0f172a; min-height: 100vh; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1d4ed8 100%);
+      color: #fff; border-radius: 18px; padding: 20px 18px;
+      box-shadow: 0 10px 25px rgba(29, 78, 216, 0.22); position: relative; overflow: hidden;
+    }
+    .badge {
+      display: inline-block; background: rgba(255,255,255,0.16); padding: 4px 10px;
+      border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.6px; text-transform: uppercase;
+    }
+    .greeting { font-size: 17px; font-weight: 600; margin-top: 10px; opacity: 0.95; }
+    .clock { font-size: 38px; font-weight: 800; letter-spacing: 1px; margin: 6px 0 2px; font-variant-numeric: tabular-nums; }
+    .date-line { font-size: 13px; opacity: 0.82; }
+    .shift-pill {
+      margin-top: 12px; display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(15, 23, 42, 0.35); padding: 6px 12px; border-radius: 10px; font-size: 12px;
+    }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .info-card {
+      background: #fff; border-radius: 14px; padding: 13px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); border: 1px solid #e2e8f0;
+    }
+    .info-label { font-size: 11px; color: #64748b; font-weight: 600; text-transform: uppercase; }
+    .info-val { font-size: 14px; font-weight: 700; color: #0f172a; margin-top: 5px; word-break: break-all; display: flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot-ok { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18); }
+    .dot-wait { background: #f59e0b; }
+
+    .action-card {
+      background: #fff; border-radius: 18px; padding: 18px; text-align: center;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); border: 1px solid #e2e8f0;
+    }
+    .btn-main {
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      color: #fff; border: none; border-radius: 14px; padding: 16px 20px;
+      width: 100%; font-size: 16px; font-weight: 700; cursor: pointer;
+      box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3); transition: transform 0.12s ease, opacity 0.2s;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .btn-main:active { transform: scale(0.98); }
+    .btn-main:disabled { background: #94a3b8; box-shadow: none; cursor: not-allowed; }
+
+    .status-box {
+      margin-top: 12px; padding: 10px 12px; border-radius: 10px;
+      font-size: 13px; background: #f8fafc; color: #334155; line-height: 1.45;
+    }
+    .status-err { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+
+    .guide-card {
+      background: #fff; border-radius: 14px; padding: 14px 16px;
+      border: 1px solid #e2e8f0; font-size: 12.5px; color: #475569; line-height: 1.55;
+    }
+    .guide-title { font-weight: 700; color: #0f172a; margin-bottom: 6px; font-size: 13px; }
+    .guide-item { margin-top: 5px; }
+    .spinner {
+      width: 18px; height: 18px; border: 2.5px solid rgba(255,255,255,0.35);
+      border-top-color: #fff; border-radius: 50%; animation: spin 0.8s linear infinite; display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
-  <div class="card">
-    <h3>🏢 Điểm Danh Công Ty BPV</h3>
-    <p>Hệ thống kiểm tra <b>IP Wi-Fi văn phòng</b> và <b>Vị trí GPS</b> hiện tại của bạn.</p>
-    <button id="btnCheckin" onclick="submitCheckin()">📍 Xác Thực & Chấm Công</button>
-    <div id="status"> Bấm nút trên để bắt đầu...</div>
+  <div class="hero">
+    <span class="badge">🏢 CÔNG TY BPV • SMART HR</span>
+    <div class="greeting" id="userGreeting">Xin chào!</div>
+    <div class="clock" id="liveClock">--:--:--</div>
+    <div class="date-line" id="liveDate">Đang tải ngày...</div>
+    <div class="shift-pill">⏰ Khung giờ chuẩn: <b>08:00 – 17:00</b> (Du di 08:05)</div>
+  </div>
+
+  <div class="grid">
+    <div class="info-card">
+      <div class="info-label">📶 Mạng Hiện Tại (IP)</div>
+      <div class="info-val"><span class="dot dot-wait" id="ipDot"></span><span id="ipText">Đang kiểm tra...</span></div>
+    </div>
+    <div class="info-card">
+      <div class="info-label">📍 Định Vị GPS</div>
+      <div class="info-val"><span class="dot dot-ok" id="gpsDot"></span><span id="gpsText">Sẵn sàng quét</span></div>
+    </div>
+  </div>
+
+  <div class="action-card">
+    <button class="btn-main" id="btnCheckin" onclick="submitCheckin()">
+      <span class="spinner" id="btnSpinner"></span>
+      <span id="btnLabel">📍 XÁC THỰC CHẤM CÔNG NGAY</span>
+    </button>
+    <div class="status-box" id="statusBox">
+      Hệ thống tự động nhận diện lượt <b>Check-in (Vào)</b> hoặc <b>Check-out (Ra)</b> trong ngày.
+    </div>
+  </div>
+
+  <div class="guide-card">
+    <div class="guide-title">📌 Quy định xác thực nhanh:</div>
+    <div class="guide-item">• <b>Khối Văn phòng:</b> Kết nối Wi-Fi văn phòng BPV & bật GPS khi Check-in và Check-out.</div>
+    <div class="guide-item">• <b>Khối Giao hàng:</b> Sáng Check-in bằng Wi-Fi tại công ty. Khi giao xong đơn cuối ngoài đường, dùng <b>4G + GPS</b> bấm nút trên để Check-out hoàn thành chuyến.</div>
   </div>
 
   <script>
     const tg = window.Telegram.WebApp;
+    tg.ready();
     tg.expand();
+
+    const user = tg.initDataUnsafe && tg.initDataUnsafe.user;
+    if (user && user.first_name) {
+      const fullName = [user.first_name, user.last_name || ""].join(" ").trim();
+      document.getElementById("userGreeting").innerText = "👋 Xin chào, " + fullName + "!";
+    }
+
+    const daysVN = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      const ss = String(now.getSeconds()).padStart(2, "0");
+      document.getElementById("liveClock").innerText = `${hh}:${mm}:${ss}`;
+      const dd = String(now.getDate()).padStart(2, "0");
+      const mo = String(now.getMonth() + 1).padStart(2, "0");
+      document.getElementById("liveDate").innerText = `${daysVN[now.getDay()]}, ngày ${dd}/${mo}/${now.getFullYear()}`;
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    let cachedIp = null;
+    async function preloadIp() {
+      try {
+        const res = await fetch("https://api.ipify.org?format=json");
+        const data = await res.json();
+        cachedIp = data.ip;
+        document.getElementById("ipText").innerText = cachedIp;
+        document.getElementById("ipDot").className = "dot dot-ok";
+      } catch (e) {
+        document.getElementById("ipText").innerText = "Chưa rõ IP";
+      }
+    }
+    preloadIp();
 
     async function submitCheckin() {
       const btn = document.getElementById("btnCheckin");
-      const statusEl = document.getElementById("status");
+      const spinner = document.getElementById("btnSpinner");
+      const label = document.getElementById("btnLabel");
+      const statusBox = document.getElementById("statusBox");
+
       btn.disabled = true;
-      statusEl.innerText = "⏳ Đang kiểm tra Wi-Fi BPV và định vị GPS...";
+      spinner.style.display = "inline-block";
+      label.innerText = "ĐANG XÁC THỰC WI-FI & GPS...";
+      statusBox.className = "status-box";
+      statusBox.innerText = "⏳ Đang đọc địa chỉ mạng và tọa độ vệ tinh chính xác...";
 
       try {
-        const ipRes = await fetch("https://api.ipify.org?format=json");
-        const ipData = await ipRes.json();
+        if (!cachedIp) {
+          const ipRes = await fetch("https://api.ipify.org?format=json");
+          const ipData = await ipRes.json();
+          cachedIp = ipData.ip;
+          document.getElementById("ipText").innerText = cachedIp;
+        }
 
         navigator.geolocation.getCurrentPosition(
           (pos) => {
+            const acc = Math.round(pos.coords.accuracy || 0);
+            document.getElementById("gpsText").innerText = `Sai số ±${acc}m`;
+            label.innerText = "✅ ĐÃ GỬI DỮ LIỆU CHẤM CÔNG";
+            spinner.style.display = "none";
             tg.sendData(JSON.stringify({
-              ip: ipData.ip,
+              ip: cachedIp,
               lat: pos.coords.latitude,
-              lon: pos.coords.longitude
+              lon: pos.coords.longitude,
+              accuracy: acc
             }));
           },
           () => {
-            statusEl.innerText = "❌ Bạn cần cho phép quyền Định vị (GPS) cho Telegram trên điện thoại!";
+            spinner.style.display = "none";
+            label.innerText = "📍 THỬ LẠI CHẤM CÔNG";
+            statusBox.className = "status-box status-err";
+            statusBox.innerText = "❌ Lỗi: Vui lòng bật Dịch vụ Định vị (GPS) trên điện thoại và cho phép Telegram truy cập vị trí!";
             btn.disabled = false;
           },
           { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
         );
       } catch (e) {
-        statusEl.innerText = "❌ Không kiểm tra được mạng. Vui lòng thử lại.";
+        spinner.style.display = "none";
+        label.innerText = "📍 THỬ LẠI CHẤM CÔNG";
+        statusBox.className = "status-box status-err";
+        statusBox.innerText = "❌ Không kiểm tra được kết nối mạng. Vui lòng kiểm tra Wi-Fi/4G và bấm lại.";
         btn.disabled = false;
       }
     }
