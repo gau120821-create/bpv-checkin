@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chấm Công BPV - Wi-Fi & GPS</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    body { font-family: sans-serif; text-align: center; padding: 24px; background: #f8fafc; color: #0f172a; }
+    .card { background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 2px 10px rgba(0,0,0,0.08); }
+    button { background: #2563eb; color: #fff; border: none; padding: 14px 20px; border-radius: 8px; font-size: 16px; font-weight: bold; width: 100%; cursor: pointer; margin-top: 16px; }
+    button:disabled { background: #94a3b8; }
+    #status { margin-top: 14px; font-size: 14px; color: #334155; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h3>🏢 Điểm Danh Công Ty BPV</h3>
+    <p>Hệ thống kiểm tra <b>IP Wi-Fi văn phòng</b> và <b>Vị trí GPS</b> hiện tại của bạn.</p>
+    <button id="btnCheckin" onclick="submitCheckin()">📍 Xác Thực & Chấm Công</button>
+    <div id="status"> Bấm nút trên để bắt đầu...</div>
+  </div>
+
+  <script>
+    const tg = window.Telegram.WebApp;
+    tg.expand();
+
+    async function submitCheckin() {
+      const btn = document.getElementById("btnCheckin");
+      const statusEl = document.getElementById("status");
+      btn.disabled = true;
+      statusEl.innerText = "⏳ Đang kiểm tra Wi-Fi BPV và định vị GPS...";
+
+      try {
+        const ipRes = await fetch("https://api.ipify.org?format=json");
+        const ipData = await ipRes.json();
+
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            tg.sendData(JSON.stringify({
+              ip: ipData.ip,
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude
+            }));
+          },
+          () => {
+            statusEl.innerText = "❌ Bạn cần cho phép quyền Định vị (GPS) cho Telegram trên điện thoại!";
+            btn.disabled = false;
+          },
+          { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+        );
+      } catch (e) {
+        statusEl.innerText = "❌ Không kiểm tra được mạng. Vui lòng thử lại.";
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
